@@ -1,6 +1,53 @@
-﻿namespace GoalTracker.Core.Entities
+﻿namespace GoalTracker.Core.Entities;
+
+public class Task : TrackableEntity
 {
-    internal class Task
+    public Goal? LinkedGoal { get; private set; } = null;
+    protected Task(string title, DateTime deadline, string? description = null, Goal? goal = null)
+    : base(title, deadline, description)
     {
+        LinkedGoal = goal;
+    }
+
+    public static Task Create(string title, DateTime deadline, string? description = null, Goal? goal = null)
+    {
+        return new Task(title, deadline, description, goal);
+    }
+
+    public override void UpdateStatusAuto()
+    {
+        if (Deadline < DateTime.UtcNow &&
+            Status != TrackableEntityStatus.Completed &&
+            Status != TrackableEntityStatus.Deleted)
+        {
+            Status = TrackableEntityStatus.Fail;
+        }
+    }
+
+    public void LinkToGoal(Goal goal)
+    {
+        if (LinkedGoal != null && LinkedGoal.Id == goal.Id)
+        {
+            return;
+        }
+
+        if (Deadline > goal.Deadline)
+        {
+            throw new InvalidOperationException("Task deadline can not be later then goal deadline");
+        }
+
+        LinkedGoal = goal;
+    }
+
+    public void UnlinkFromGoal()
+    {
+        LinkedGoal = null;
+    }
+
+    public override void Delete()
+    {
+        Status = TrackableEntityStatus.Deleted;
+        UnlinkFromGoal();
     }
 }
+
