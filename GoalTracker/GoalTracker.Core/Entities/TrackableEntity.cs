@@ -42,6 +42,12 @@ public abstract class TrackableEntity
     public abstract void Delete();
     public abstract void UpdateStatusAuto();
 
+    protected TrackableEntity()
+    {
+        Id = Guid.NewGuid();
+        _title = "Default Title";
+        _deadline = DateTime.UtcNow.AddDays(1);
+    }
 
     public TrackableEntity(string title, DateTime deadline, string? description = null)
     {

@@ -1,3 +1,7 @@
+using Microsoft.EntityFrameworkCore;
+
+using GoalTracker.Infrastructure.Data;
+
 namespace GoalTracker.API
 {
     public class Program
@@ -7,6 +11,10 @@ namespace GoalTracker.API
             var builder = WebApplication.CreateBuilder(args);
 
             builder.Services.AddControllers();
+
+            builder.Services.AddDbContext<ApplicationDbContext>(options =>
+                options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+
             builder.Services.AddEndpointsApiExplorer();
             builder.Services.AddSwaggerGen();
 

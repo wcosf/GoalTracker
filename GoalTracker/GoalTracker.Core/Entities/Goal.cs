@@ -22,6 +22,8 @@ public class Goal : TrackableEntity
     private const double ZeroProgressThreshold = 0.0;
     private const double Epsilon = 1e-10;
 
+    protected Goal() : base() { }
+
     protected Goal(string title, DateTime deadline, string? description = null)
         : base(title, deadline, description) { }
 
