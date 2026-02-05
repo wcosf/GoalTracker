@@ -1,17 +1,17 @@
 ﻿namespace GoalTracker.Core.Entities;
 
-public class Task : TrackableEntity
+public class TaskItem : TrackableEntity
 {
     public Goal? LinkedGoal { get; private set; } = null;
-    protected Task(string title, DateTime deadline, string? description = null, Goal? goal = null)
+    protected TaskItem(string title, DateTime deadline, string? description = null, Goal? goal = null)
     : base(title, deadline, description)
     {
         LinkedGoal = goal;
     }
 
-    public static Task Create(string title, DateTime deadline, string? description = null, Goal? goal = null)
+    public static TaskItem Create(string title, DateTime deadline, string? description = null, Goal? goal = null)
     {
-        return new Task(title, deadline, description, goal);
+        return new TaskItem(title, deadline, description, goal);
     }
 
     public override void UpdateStatusAuto()

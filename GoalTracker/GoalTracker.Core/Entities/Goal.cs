@@ -2,7 +2,7 @@
 
 public class Goal : TrackableEntity
 {
-    public List<Task> Tasks { get; private set; } = new List<Task>();
+    public List<TaskItem> Tasks { get; private set; } = new List<TaskItem>();
     private double _progress = 0.0;
     public double Progress
     {
@@ -30,7 +30,7 @@ public class Goal : TrackableEntity
         return new Goal(title, deadline, description);
     }
 
-    public void AddTask(Task task)
+    public void AddTask(TaskItem task)
     {
         if (task == null)
         {
@@ -56,10 +56,10 @@ public class Goal : TrackableEntity
 
     }
 
-    public void AddTasks(List<Task> tasks)
+    public void AddTasks(List<TaskItem> tasks)
     {
         List<Exception> exceptions = new List<Exception>();
-        foreach (Task task in tasks)
+        foreach (TaskItem task in tasks)
         {
             try
             {
@@ -121,7 +121,7 @@ public class Goal : TrackableEntity
         return (double)completed / Tasks.Count * FullProgressThreshold;
     }
 
-    public void DeleteTask(Task task)
+    public void DeleteTask(TaskItem task)
     {
         if (Tasks.Remove(task))
         {
@@ -132,7 +132,7 @@ public class Goal : TrackableEntity
 
     public override void Delete()
     {
-        foreach (Task t in Tasks)
+        foreach (TaskItem t in Tasks)
         {
             t.Delete();
         }
