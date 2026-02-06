@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 
 using GoalTracker.Infrastructure.Data;
+using GoalTracker.Core.Interfaces;
+using GoalTracker.Infrastructure.Repositories;
 
 namespace GoalTracker.API
 {
@@ -14,6 +16,9 @@ namespace GoalTracker.API
 
             builder.Services.AddDbContext<ApplicationDbContext>(options =>
                 options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+
+            builder.Services.AddScoped<IGoalRepository, GoalRepository>();
+            builder.Services.AddScoped<ITaskItemRepository, TaskItemRepository>();
 
             builder.Services.AddEndpointsApiExplorer();
             builder.Services.AddSwaggerGen();

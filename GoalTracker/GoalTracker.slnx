@@ -1,5 +1,7 @@
 <Solution>
-  <Folder Name="/Элементы решения/" />
+  <Folder Name="/Элементы решения/">
+    <File Path="docker-compose.yml" />
+  </Folder>
   <Project Path="GoalTracker.API/GoalTracker.API.csproj" />
   <Project Path="GoalTracker.Core/GoalTracker.Core.csproj" Id="d280aaec-e45d-4e6c-be6b-6ca5550eeb6c" />
   <Project Path="GoalTracker.Infrastructure/GoalTracker.Infrastructure.csproj" Id="53d66d95-0a42-477f-98c0-e13032480a5a" />
