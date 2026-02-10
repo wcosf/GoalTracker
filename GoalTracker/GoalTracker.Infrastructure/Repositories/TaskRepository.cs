@@ -6,11 +6,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GoalTracker.Infrastructure.Repositories
 {
-    public class TaskItemRepository : ITaskItemRepository
+    public class TaskRepository : ITaskRepository
     {
         private readonly ApplicationDbContext _context;
 
-        public TaskItemRepository(ApplicationDbContext context)
+        public TaskRepository(ApplicationDbContext context)
         {
             _context = context;
         }

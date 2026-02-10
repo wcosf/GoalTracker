@@ -2,7 +2,7 @@
 
 namespace GoalTracker.Core.Interfaces
 {
-    public interface ITaskItemRepository
+    public interface ITaskRepository
     {
         Task<TaskItem?> GetByIdAsync(Guid id);
         Task<IEnumerable<TaskItem>> GetAllAsync();

@@ -1,8 +1,8 @@
-using Microsoft.EntityFrameworkCore;
-
-using GoalTracker.Infrastructure.Data;
+using GoalTracker.API.Services;
 using GoalTracker.Core.Interfaces;
+using GoalTracker.Infrastructure.Data;
 using GoalTracker.Infrastructure.Repositories;
+using Microsoft.EntityFrameworkCore;
 
 namespace GoalTracker.API
 {
@@ -13,15 +13,19 @@ namespace GoalTracker.API
             var builder = WebApplication.CreateBuilder(args);
 
             builder.Services.AddControllers();
+            builder.Services.AddEndpointsApiExplorer();
+            builder.Services.AddSwaggerGen();
 
             builder.Services.AddDbContext<ApplicationDbContext>(options =>
                 options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 
             builder.Services.AddScoped<IGoalRepository, GoalRepository>();
-            builder.Services.AddScoped<ITaskItemRepository, TaskItemRepository>();
+            builder.Services.AddScoped<ITaskRepository, TaskRepository>();
 
-            builder.Services.AddEndpointsApiExplorer();
-            builder.Services.AddSwaggerGen();
+            builder.Services.AddScoped<GoalService>();
+            builder.Services.AddScoped<TaskService>();
+
+
 
             var app = builder.Build();
 
@@ -34,6 +38,12 @@ namespace GoalTracker.API
             app.UseHttpsRedirection();
 
             app.MapControllers();
+
+            using (var scope = app.Services.CreateScope())
+            {
+                var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                dbContext.Database.EnsureCreated();
+            }
 
             app.Run();
         }
