@@ -38,11 +38,6 @@ namespace GoalTracker.API.Services
                 {
                     throw new ArgumentException($"Goal ID {request.GoalId} not found");
                 }
-
-                if (request.Deadline > goal.Deadline)
-                {
-                    throw new ArgumentException("Task deadline can not be later then goal deadline");
-                }
             }
 
             var task = TaskItem.Create(request.Title, request.Deadline, request.Description, goal);
@@ -137,14 +132,15 @@ namespace GoalTracker.API.Services
                 return false;
             }
 
+            var linkedGoal = task.LinkedGoal;
 
-            task.Delete();
+            task.Delete();  
             await _taskRepository.UpdateAsync(task);
 
-            if (task.LinkedGoal != null)
+            if (linkedGoal != null)  
             {
-                task.LinkedGoal.UpdateStatusAuto();
-                await _goalRepository.UpdateAsync(task.LinkedGoal);
+                linkedGoal.UpdateStatusAuto();
+                await _goalRepository.UpdateAsync(linkedGoal);
             }
 
             return true;
@@ -163,7 +159,7 @@ namespace GoalTracker.API.Services
                 Id = task.Id,
                 Title = task.Title,
                 Description = task.Description,
-                Status = task.Status.ToString(),
+                Status = task.Status,
                 Deadline = task.Deadline,
                 CreatedAt = task.CreatedAt,
                 GoalId = task.LinkedGoalId,

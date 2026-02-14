@@ -13,7 +13,7 @@ namespace GoalTracker.API.Models
 
         [Required]
         [FutureDate]
-        public DateTime DeadLine { get; set; }
+        public DateTime Deadline { get; set; }
     }
 
     public class UpdateGoalRequest
@@ -66,7 +66,7 @@ namespace GoalTracker.API.Models
         public Guid Id { get; set; }
         public string Title { get; set; } = string.Empty;
         public string? Description { get; set; }
-        public string Status { get; set; } = string.Empty;
+        public TrackableEntityStatus Status { get; set; } = TrackableEntityStatus.NotStarted;
         public double Progress { get; set; }
         public DateTime Deadline { get; set; }
         public DateTime CreatedAt { get; set; }
@@ -81,7 +81,7 @@ namespace GoalTracker.API.Models
         public Guid Id { get; set; }
         public string Title { get; set; } = string.Empty;
         public string? Description { get; set; }
-        public string Status { get; set; } = string.Empty;
+        public TrackableEntityStatus Status { get; set; } = TrackableEntityStatus.NotStarted;
         public DateTime Deadline { get; set; }
         public DateTime CreatedAt { get; set; }
 
@@ -93,7 +93,7 @@ namespace GoalTracker.API.Models
     {
         public Guid Id { get; set; }
         public string Title { get; set; } = string.Empty;
-        public string Status { get; set; } = string.Empty;
+        public TrackableEntityStatus Status { get; set; } = TrackableEntityStatus.NotStarted;
         public DateTime Deadline { get; set; }
     }
 

@@ -10,7 +10,10 @@ public class TaskItem : TrackableEntity
     protected TaskItem(string title, DateTime deadline, string? description = null, Goal? goal = null)
     : base(title, deadline, description)
     {
-        LinkedGoal = goal;
+        if (goal != null)
+        {
+            LinkToGoal(goal);
+        }
     }
 
     public static TaskItem Create(string title, DateTime deadline, string? description = null, Goal? goal = null)
@@ -20,9 +23,13 @@ public class TaskItem : TrackableEntity
 
     public override void UpdateStatusAuto()
     {
-        if (Deadline < DateTime.UtcNow &&
-            Status != TrackableEntityStatus.Completed &&
-            Status != TrackableEntityStatus.Deleted)
+        if (Status == TrackableEntityStatus.Completed ||
+            Status == TrackableEntityStatus.Deleted)
+        {
+            return;
+        }
+
+        if (Deadline < DateTime.UtcNow)
         {
             Status = TrackableEntityStatus.Fail;
         }
@@ -40,14 +47,28 @@ public class TaskItem : TrackableEntity
             throw new InvalidOperationException("Task deadline can not be later then goal deadline");
         }
 
+        if (LinkedGoal != null)
+        {
+            LinkedGoal.Tasks.Remove(this);
+        }
+
         LinkedGoal = goal;
         LinkedGoalId = goal.Id;
+        if (!goal.Tasks.Contains(this))
+        {
+            goal.Tasks.Add(this);
+        }
     }
 
     public void UnlinkFromGoal()
     {
-        LinkedGoal = null;
-        LinkedGoalId = null;
+        if (LinkedGoal != null)
+        {
+            LinkedGoal.Tasks.Remove(this);
+
+            LinkedGoal = null;
+            LinkedGoalId = null;
+        }
     }
 
     public override void Delete()

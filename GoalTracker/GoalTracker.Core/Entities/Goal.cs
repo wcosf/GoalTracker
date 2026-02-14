@@ -3,21 +3,8 @@
 public class Goal : TrackableEntity
 {
     public List<TaskItem> Tasks { get; private set; } = new List<TaskItem>();
-    private double _progress = 0.0;
-    public double Progress
-    {
-        get => _progress;
-        private set
-        {
-            if (value < 0.0 || value > 100)
-            {
-                throw new ArgumentException("Progress must be in range [0, 100]", nameof(value));
-            }
-            _progress = value;
 
-        }
-
-    }
+    public double Progress { get; private set; } = 0.0;
     private const double FullProgressThreshold = 100.0;
     private const double ZeroProgressThreshold = 0.0;
     private const double Epsilon = 1e-10;
@@ -52,7 +39,6 @@ public class Goal : TrackableEntity
             throw new InvalidOperationException("Task is already linked to another goal");
         }
         task.LinkToGoal(this);
-        Tasks.Add(task);
         Progress = CalculateProgress();
         UpdateStatusAuto();
 
@@ -83,26 +69,29 @@ public class Goal : TrackableEntity
 
     public override void UpdateStatusAuto()
     {
-        if (Status == TrackableEntityStatus.Canceled || Status == TrackableEntityStatus.Deleted)
+        if (Deadline < DateTime.UtcNow)
+        {
+            Status = TrackableEntityStatus.Fail;
+            return;
+        }
+
+        Progress = CalculateProgress();
+        if (Status == TrackableEntityStatus.Canceled ||
+            Status == TrackableEntityStatus.Deleted ||
+            Status == TrackableEntityStatus.Completed)
         {
             return;
         }
-        else if (Deadline < DateTime.UtcNow)
-        {
-            Status = TrackableEntityStatus.Fail;
-        }
-        else if (Math.Abs(FullProgressThreshold - Progress) < Epsilon)
+
+        if (Math.Abs(FullProgressThreshold - Progress) < Epsilon)
         {
             Status = TrackableEntityStatus.Completed;
-        }
-        else if (Progress < Epsilon)
-        {
-            Status = TrackableEntityStatus.NotStarted;
         }
         else
         {
             Status = TrackableEntityStatus.InProgress;
         }
+
         foreach (var task in Tasks.Where(t => t.Deadline < DateTime.UtcNow))
         {
             task.UpdateStatusAuto();
@@ -118,8 +107,6 @@ public class Goal : TrackableEntity
         }
 
         int completed = Tasks.Count(x => x.Status == TrackableEntityStatus.Completed);
-
-
         return (double)completed / Tasks.Count * FullProgressThreshold;
     }
 
@@ -134,7 +121,7 @@ public class Goal : TrackableEntity
 
     public override void Delete()
     {
-        foreach (TaskItem t in Tasks)
+        foreach (TaskItem t in Tasks.ToList())
         {
             t.Delete();
         }

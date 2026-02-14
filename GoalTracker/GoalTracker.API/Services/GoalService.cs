@@ -29,12 +29,12 @@ namespace GoalTracker.API.Services
 
         public async Task<GoalResponse> CreateGoalAsync(CreateGoalsRequest request)
         {
-            if (request.DeadLine <= DateTime.UtcNow)
+            if (request.Deadline <= DateTime.UtcNow)
             {
                 throw new ArgumentException("Deadline must be in future");
             }
 
-            var goal = Goal.Create(request.Title, request.DeadLine, request.Description);
+            var goal = Goal.Create(request.Title, request.Deadline, request.Description);
             var createdGoal = await _goalRepository.AddAsync(goal);
 
             return MapToResponse(createdGoal);
@@ -83,7 +83,7 @@ namespace GoalTracker.API.Services
                 Id = goal.Id,
                 Title = goal.Title,
                 Description = goal.Description,
-                Status = goal.Status.ToString(),
+                Status = goal.Status,
                 Progress = goal.Progress,
                 Deadline = goal.Deadline,
                 CreatedAt = goal.CreatedAt,
@@ -91,7 +91,7 @@ namespace GoalTracker.API.Services
                 {
                     Id = t.Id,
                     Title = t.Title,
-                    Status = t.Status.ToString(),
+                    Status = t.Status,
                     Deadline = t.Deadline
                 }).ToList(),
                 TotalTasks = tasks.Count,
@@ -106,7 +106,7 @@ namespace GoalTracker.API.Services
                 Id = task.Id,
                 Title = task.Title,
                 Description = task.Description,
-                Status = task.Status.ToString(),
+                Status = task.Status,
                 Deadline = task.Deadline,
                 CreatedAt = task.CreatedAt,
                 GoalId = task.LinkedGoalId,
