@@ -1,170 +1,124 @@
-﻿using GoalTracker.API.Models;
-using GoalTracker.Core.Entities;
+﻿using GoalTracker.Core.Entities;
 using GoalTracker.Core.Interfaces;
 
-namespace GoalTracker.API.Services
+namespace GoalTracker.API.Services;
+
+public class TaskService : ITaskService
 {
-    public class TaskService
+    private readonly ITaskRepository _taskRepository;
+    private readonly IGoalRepository _goalRepository;
+
+    public TaskService(ITaskRepository taskRepository, IGoalRepository goalRepository)
     {
-        private readonly ITaskRepository _taskRepository;
-        private readonly IGoalRepository _goalRepository;
+        _taskRepository = taskRepository;
+        _goalRepository = goalRepository;
+    }
 
-        public TaskService(ITaskRepository taskRepository, IGoalRepository goalRepository)
+    public async Task<IEnumerable<TaskItem>> GetAllTasksAsync()
+    {
+        return await _taskRepository.GetAllAsync();
+    }
+
+    public async Task<TaskItem?> GetTaskByIdAsync(Guid id)
+    {
+        return await _taskRepository.GetByIdAsync(id);
+    }
+
+    public async Task<TaskItem> CreateTaskAsync(string title, DateTime deadline, string? description, Guid? goalId)
+    {
+        Goal? goal = null;
+
+        if (goalId.HasValue)
         {
-            _taskRepository = taskRepository;
-            _goalRepository = goalRepository;
+            goal = await _goalRepository.GetByIdAsync(goalId.Value);
+            if (goal == null)
+                throw new ArgumentException($"Goal ID {goalId} not found");
         }
 
-        public async Task<List<TaskResponse>> GetAllTasksAsync()
-        {
-            var tasks = await _taskRepository.GetAllAsync();
-            return tasks.Select(MapToResponse).ToList();
-        }
+        var task = TaskItem.Create(title, deadline, description, goal);
+        return await _taskRepository.AddAsync(task);
+    }
 
-        public async Task<TaskResponse?> GetTaskByIdAsync(Guid id)
-        {
-            var task = await _taskRepository.GetByIdAsync(id);
-            return task == null ? null : MapToResponse(task);
-        }
+    public async Task<TaskItem?> UpdateTaskAsync(Guid id, string? title, string? description, DateTime? deadline, Guid? goalId)
+    {
+        var task = await _taskRepository.GetByIdAsync(id);
+        if (task == null) return null;
 
-        public async Task<TaskResponse> CreateTaskAsync(CreateTaskRequest request)
+        if (goalId.HasValue && goalId.Value != task.LinkedGoalId)
         {
-            Goal? goal = null;
-
-            if (request.GoalId.HasValue)
+            if (goalId.Value == Guid.Empty)
             {
-                goal = await _goalRepository.GetByIdAsync(request.GoalId.Value);
+                task.UnlinkFromGoal();
+            }
+            else
+            {
+                var goal = await _goalRepository.GetByIdAsync(goalId.Value);
                 if (goal == null)
-                {
-                    throw new ArgumentException($"Goal ID {request.GoalId} not found");
-                }
+                    throw new ArgumentException($"Goal ID {goalId.Value} not found");
+
+                var deadlineToCheck = task.Deadline;
+                if (deadlineToCheck > goal.Deadline)
+                    throw new ArgumentException("Task deadline cannot be later than goal deadline");
+
+                task.LinkToGoal(goal);
             }
-
-            var task = TaskItem.Create(request.Title, request.Deadline, request.Description, goal);
-            var createdTask = await _taskRepository.AddAsync(task);
-
-            if (goal != null)
-            {
-                goal.UpdateStatusAuto();
-                await _goalRepository.UpdateAsync(goal);
-            }
-
-            return MapToResponse(createdTask);
         }
 
-        public async Task<TaskResponse?> UpdateTaskAsync(Guid id, UpdateTaskRequest request)
+        if (!string.IsNullOrWhiteSpace(title))
+            task.UpdateTitle(title);
+
+        if (description != null)
+            task.UpdateDescription(description);
+
+        if (deadline.HasValue)
+            task.UpdateDeadline(deadline.Value);
+
+        await _taskRepository.UpdateAsync(task);
+        return task;
+    }
+
+    public async Task<bool> UpdateTaskStatusAsync(Guid id, TrackableEntityStatus status)
+    {
+        var task = await _taskRepository.GetByIdAsync(id);
+        if (task == null) return false;
+
+        task.ChangeStatus(status);
+        await _taskRepository.UpdateAsync(task);
+
+        if (task.LinkedGoal != null)
         {
-            var task = await _taskRepository.GetByIdAsync(id);
-            if (task == null) return null;
-
-            if (request.GoalId.HasValue && request.GoalId.Value != task.LinkedGoalId)
-            {
-                if (request.GoalId.Value == Guid.Empty)
-                {
-                    task.UnlinkFromGoal();
-                }
-                else
-                {
-                    var goal = await _goalRepository.GetByIdAsync(request.GoalId.Value);
-                    if (goal == null)
-                    {
-                        throw new ArgumentException($"Goal ID {request.GoalId} not found");
-                    }
-
-                    var deadlineToCheck = request.Deadline ?? task.Deadline;
-                    if (deadlineToCheck > goal.Deadline)
-                    {
-                        throw new ArgumentException("Task deadline can not be later then goal deadline");
-                    }
-
-                    task.LinkToGoal(goal);
-                }
-            }
-
-            if (!string.IsNullOrWhiteSpace(request.Title))
-                task.UpdateTitle(request.Title);
-
-            if (request.Description != null)
-                task.UpdateDescription(request.Description);
-
-            if (request.Deadline.HasValue)
-                task.UpdateDeadline(request.Deadline.Value);
-
-            if (request.Status.HasValue)
-                task.ChangeStatus(request.Status.Value);
-
-            await _taskRepository.UpdateAsync(task);
-
-            if (task.LinkedGoal != null)
-            {
-                task.LinkedGoal.UpdateStatusAuto();
-                await _goalRepository.UpdateAsync(task.LinkedGoal);
-            }
-
-            return MapToResponse(task);
+            task.LinkedGoal.UpdateStatusAuto();
+            await _goalRepository.UpdateAsync(task.LinkedGoal);
         }
 
-        public async Task<bool> UpdateTaskStatusAsync(Guid id, TrackableEntityStatus status)
+        return true;
+    }
+
+    public async Task<bool> DeleteTaskAsync(Guid id)
+    {
+        var task = await _taskRepository.GetByIdAsync(id);
+        if (task == null)
         {
-            var task = await _taskRepository.GetByIdAsync(id);
-            if (task == null)
-            {
-                return false;
-            }
-
-            task.ChangeStatus(status);
-            await _taskRepository.UpdateAsync(task);
-
-            if (task.LinkedGoal != null)
-            {
-                task.LinkedGoal.UpdateStatusAuto();
-                await _goalRepository.UpdateAsync(task.LinkedGoal);
-            }
-
-            return true;
+            return false;
         }
 
-        public async Task<bool> DeleteTaskAsync(Guid id)
+        var linkedGoal = task.LinkedGoal;
+
+        task.Delete();
+        await _taskRepository.UpdateAsync(task);
+
+        if (linkedGoal != null)
         {
-            var task = await _taskRepository.GetByIdAsync(id);
-            if (task == null)
-            {
-                return false;
-            }
-
-            var linkedGoal = task.LinkedGoal;
-
-            task.Delete();  
-            await _taskRepository.UpdateAsync(task);
-
-            if (linkedGoal != null)  
-            {
-                linkedGoal.UpdateStatusAuto();
-                await _goalRepository.UpdateAsync(linkedGoal);
-            }
-
-            return true;
+            linkedGoal.UpdateStatusAuto();
+            await _goalRepository.UpdateAsync(linkedGoal);
         }
 
-        public async Task<List<TaskResponse>> GetTasksByGoalIdAsync(Guid goalId)
-        {
-            var tasks = await _taskRepository.GetTasksByGoalIdAsync(goalId);
-            return tasks.Select(MapToResponse).ToList();
-        }
+        return true;
+    }
 
-        private TaskResponse MapToResponse(TaskItem task)
-        {
-            return new TaskResponse
-            {
-                Id = task.Id,
-                Title = task.Title,
-                Description = task.Description,
-                Status = task.Status,
-                Deadline = task.Deadline,
-                CreatedAt = task.CreatedAt,
-                GoalId = task.LinkedGoalId,
-                GoalTitle = task.LinkedGoal?.Title
-            };
-        }
+    public async Task<IEnumerable<TaskItem>> GetTasksByGoalIdAsync(Guid goalId)
+    {
+        return await _taskRepository.GetTasksByGoalIdAsync(goalId);
     }
 }
+

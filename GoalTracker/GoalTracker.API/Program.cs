@@ -22,8 +22,8 @@ namespace GoalTracker.API
             builder.Services.AddScoped<IGoalRepository, GoalRepository>();
             builder.Services.AddScoped<ITaskRepository, TaskRepository>();
 
-            builder.Services.AddScoped<GoalService>();
-            builder.Services.AddScoped<TaskService>();
+            builder.Services.AddScoped<IGoalService, GoalService>();
+            builder.Services.AddScoped<ITaskService, TaskService>();
 
 
 
