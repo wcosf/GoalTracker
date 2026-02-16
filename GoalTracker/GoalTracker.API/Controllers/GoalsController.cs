@@ -5,6 +5,9 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace GoalTracker.API.Controllers;
 
+/// <summary>
+/// Manages goals in the Goal Tracker system.
+/// </summary>
 [ApiController]
 [Route("api/[controller]")]
 public class GoalsController : ControllerBase
@@ -16,7 +19,17 @@ public class GoalsController : ControllerBase
         _goalService = goalService;
     }
 
-    // GET: api/goals
+    /// <summary>
+    /// Retrieves all goals.
+    /// </summary>
+    /// <returns>List of goals</returns>
+    /// <response code="200">Successfully retrieved goals list</response>
+    /// <remarks>
+    /// Sample request: 
+    /// 
+    ///     GET /api/goals
+    ///     
+    /// </remarks>
     [HttpGet]
     public async Task<ActionResult<IEnumerable<GoalResponse>>> GetGoals()
     {
@@ -25,7 +38,19 @@ public class GoalsController : ControllerBase
         return Ok(response);
     }
 
-    // GET: api/goals/{id}
+    /// <summary>
+    /// Retrieves a specific goal by ID.
+    /// </summary>
+    /// <param name="id">Goal unique identifier</param>
+    /// <returns>Detailed goal information</returns>
+    /// <response code="200">Goal found successfully</response>
+    /// <response code="404">Goal with specified ID not found</response>
+    /// <remarks>
+    /// Sample request: 
+    /// 
+    ///     GET /api/goals/3fa85f64-5717-4562-b3fc-2c963f66afa6
+    ///     
+    /// </remarks>
     [HttpGet("{id}")]
     public async Task<ActionResult<GoalResponse>> GetGoal(Guid id)
     {
@@ -38,7 +63,27 @@ public class GoalsController : ControllerBase
         return Ok(response);
     }
 
-    // POST: api/goals
+    /// <summary>
+    /// Creates a new goal.
+    /// </summary>
+    /// <param name="request">Goal creation data</param>
+    /// <returns>Created goal</returns>
+    /// <response code="201">Goal successfully created</response>
+    /// <response code="400">Invalid data or business rule violation</response>
+    /// <remarks>
+    /// Sample request:
+    /// 
+    ///     POST /api/goals
+    ///     {
+    ///        "title": "Learn English",
+    ///        "description": "Complete course",
+    ///        "deadline": "2026-12-31T00:00:00Z"
+    ///     }
+    /// 
+    /// Validation rules:
+    /// - Title cannot be empty
+    /// - Deadline cannot be in the past
+    /// </remarks>
     [HttpPost]
     public async Task<ActionResult<GoalResponse>> CreateGoal([FromBody] CreateGoalsRequest request)
     {
@@ -59,7 +104,26 @@ public class GoalsController : ControllerBase
         }
     }
 
-    // PUT: api/goals/{id}
+    /// <summary>
+    /// Updates an existing goal.
+    /// </summary>
+    /// <param name="id">Goal identifier</param>
+    /// <param name="request">Update data</param>
+    /// <returns>Operation status</returns>
+    /// <response code="204">Goal successfully updated</response>
+    /// <response code="400">Invalid data</response>
+    /// <response code="404">Goal not found</response>
+    /// <remarks>
+    /// All fields are optional
+    /// 
+    /// Sample request:
+    /// 
+    ///     PUT /api/goals/3fa85f64-5717-4562-b3fc-2c963f66afa6
+    ///     {
+    ///        "title": "Updated Title",
+    ///        "deadline": "2026-06-10T00:00:00Z"
+    ///     }
+    /// </remarks>
     [HttpPut("{id}")]
     public async Task<IActionResult> UpdateGoal(Guid id, [FromBody] UpdateGoalRequest request)
     {
@@ -78,7 +142,24 @@ public class GoalsController : ControllerBase
         return NoContent();
     }
 
-    // DELETE: api/goals/{id}
+    /// <summary>
+    /// Deletes a goal (soft delete).
+    /// </summary>
+    /// <param name="id">Goal identifier</param>
+    /// <returns>Operation status</returns>
+    /// <response code="204">Goal successfully deleted</response>
+    /// <response code="404">Goal not found</response>
+    /// <remarks>
+    /// Sample request:
+    /// 
+    ///     DELETE /api/goals/3fa85f64-5717-4562-b3fc-2c963f66afa6
+    ///     
+    /// When a goal is deleted:
+    /// - Goal is marked as deleted (Status = Deleted)
+    /// - All associated tasks are also marked as deleted 
+    /// - Tasks are unlinked from the goal
+    /// - Data remains in the database (soft delete)
+    /// </remarks>
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteGoal(Guid id)
     {
@@ -91,7 +172,19 @@ public class GoalsController : ControllerBase
         return NoContent();
     }
 
-    // GET: api/goals/{id}/tasks
+    /// <summary>
+    /// Retrieves all tasks associated with a goal.
+    /// </summary>
+    /// <param name="id">Goal identifier</param>
+    /// <returns>List of tasks</returns>
+    /// <response code="200">Tasks list retrieved successfully</response>
+    /// <response code="404">Goal not found</response>
+    /// <remarks>
+    /// Sample request:
+    /// 
+    ///     GET /api/goals/3fa85f64-5717-4562-b3fc-2c963f66afa6/tasks
+    ///
+    /// </remarks>    
     [HttpGet("{id}/tasks")]
     public async Task<ActionResult<IEnumerable<TaskResponse>>> GetGoalTasks(Guid id)
     {
