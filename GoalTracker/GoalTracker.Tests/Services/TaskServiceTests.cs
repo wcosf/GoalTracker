@@ -34,9 +34,9 @@ public class TaskServiceTests
 
         var result = await _taskService.GetAllTasksAsync();
 
-        Assert.Equal(2, result.Count);
-        Assert.Equal(tasks[0].Title, result[0].Title);
-        Assert.Equal(tasks[1].Title, result[1].Title);
+        Assert.Equal(2, result.Count());
+        Assert.Equal(tasks[0].Title, result.First().Title);
+        Assert.Equal(tasks[1].Title, result.Last().Title);
 
         _taskRepoMock.Verify(repo => repo.GetAllAsync(), Times.Once);
     }
@@ -65,22 +65,22 @@ public class TaskServiceTests
     [Fact]
     public async Task CreateTaskAsync_WithoutGoal_CreatesIndependentTask()
     {
-        var request = new CreateTaskRequest
-        {
-            Title = "Independent Task",
-            Deadline = DateTime.UtcNow.AddDays(7),
-            Description = "No goal"
-        };
+        var title = "Independent Task";
+        var deadline = DateTime.UtcNow.AddDays(7);
+        var description = "No goal";
 
         _taskRepoMock
             .Setup(repo => repo.AddAsync(It.IsAny<TaskItem>()))
             .ReturnsAsync((TaskItem t) => t);
 
-        var result = await _taskService.CreateTaskAsync(request);
+        var result = await _taskService.CreateTaskAsync(title, deadline, description, null);
 
         Assert.NotNull(result);
-        Assert.Equal(request.Title, result.Title);
-        Assert.Null(result.GoalId);
+        Assert.Equal(title, result.Title);
+        Assert.Equal(deadline, result.Deadline);
+        Assert.Equal(description, result.Description);
+        Assert.Null(result.LinkedGoalId);
+        Assert.Equal(TrackableEntityStatus.NotStarted, result.Status);
 
         _taskRepoMock.Verify(repo => repo.AddAsync(It.IsAny<TaskItem>()), Times.Once);
     }
@@ -92,50 +92,45 @@ public class TaskServiceTests
         var goal = Goal.Create("Goal", DateTime.UtcNow.AddDays(10));
         typeof(TrackableEntity).GetProperty("Id")?.SetValue(goal, goalId);
 
-        var request = new CreateTaskRequest
-        {
-            Title = "Task for Goal",
-            Deadline = DateTime.UtcNow.AddDays(5),
-            GoalId = goalId
-        };
+        var title = "Task for Goal";
+        var deadline = DateTime.UtcNow.AddDays(5);
+        var description = "Linked task";
 
         _goalRepoMock
             .Setup(repo => repo.GetByIdAsync(goalId))
             .ReturnsAsync(goal);
 
-        _goalRepoMock
-           .Setup(repo => repo.UpdateAsync(It.IsAny<Goal>()))
-           .Returns(Task.CompletedTask);
-
         _taskRepoMock
             .Setup(repo => repo.AddAsync(It.IsAny<TaskItem>()))
             .ReturnsAsync((TaskItem t) => t);
 
-        var result = await _taskService.CreateTaskAsync(request);
+        var result = await _taskService.CreateTaskAsync(title, deadline, description, goalId);
 
         Assert.NotNull(result);
-        Assert.Equal(goalId, result.GoalId);
+        Assert.Equal(title, result.Title);
+        Assert.Equal(deadline, result.Deadline);
+        Assert.Equal(description, result.Description);
+        Assert.Equal(goalId, result.LinkedGoalId);
+        Assert.Equal(goal, result.LinkedGoal);
+
         _goalRepoMock.Verify(repo => repo.GetByIdAsync(goalId), Times.Once);
-        _goalRepoMock.Verify(repo => repo.UpdateAsync(goal), Times.Once);
+        _taskRepoMock.Verify(repo => repo.AddAsync(It.IsAny<TaskItem>()), Times.Once);
     }
 
     [Fact]
     public async Task CreateTaskAsync_WithInvalidGoal_ThrowsException()
     {
         var goalId = Guid.NewGuid();
-        var request = new CreateTaskRequest
-        {
-            Title = "Task",
-            Deadline = DateTime.UtcNow.AddDays(5),
-            GoalId = goalId
-        };
+        var title = "Task";
+        var deadline = DateTime.UtcNow.AddDays(5);
 
         _goalRepoMock
             .Setup(repo => repo.GetByIdAsync(goalId))
             .ReturnsAsync((Goal?)null);
 
-        await Assert.ThrowsAsync<ArgumentException>(() =>
-            _taskService.CreateTaskAsync(request));
+        var exception = await Assert.ThrowsAsync<ArgumentException>(() =>
+            _taskService.CreateTaskAsync(title, deadline, null, goalId));
+        Assert.Equal($"Goal ID {goalId} not found", exception.Message);
     }
 
     [Fact]
@@ -145,32 +140,27 @@ public class TaskServiceTests
         var goal = Goal.Create("Goal", DateTime.UtcNow.AddDays(5));
         typeof(TrackableEntity).GetProperty("Id")?.SetValue(goal, goalId);
 
-        var request = new CreateTaskRequest
-        {
-            Title = "Task",
-            Deadline = DateTime.UtcNow.AddDays(10),
-            GoalId = goalId
-        };
+        var taskDeadline = DateTime.UtcNow.AddDays(10);
 
         _goalRepoMock
             .Setup(repo => repo.GetByIdAsync(goalId))
             .ReturnsAsync(goal);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            _taskService.CreateTaskAsync(request));
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _taskService.CreateTaskAsync("Task", taskDeadline, null, goalId));
+        Assert.Equal("Task deadline can not be later then goal deadline", exception.Message);
     }
 
     [Fact]
     public async Task UpdateTaskAsync_TaskNotFound_ReturnsNull()
     {
         var taskId = Guid.NewGuid();
-        var request = new UpdateTaskRequest { Title = "Updated Title" };
 
         _taskRepoMock
             .Setup(repo => repo.GetByIdAsync(taskId))
             .ReturnsAsync((TaskItem?)null);
 
-        var result = await _taskService.UpdateTaskAsync(taskId, request);
+        var result = await _taskService.UpdateTaskAsync(taskId, "Updated Title", null, null, null);
 
         Assert.Null(result);
         _taskRepoMock.Verify(repo => repo.GetByIdAsync(taskId), Times.Once);
@@ -209,15 +199,14 @@ public class TaskServiceTests
             .Setup(repo => repo.UpdateAsync(It.IsAny<Goal>()))
             .Returns(Task.CompletedTask);
 
-        var result = await _taskService.UpdateTaskAsync(taskId, request);
+        var result = await _taskService.UpdateTaskAsync(taskId, null, null, null, goalId);
 
         Assert.NotNull(result);
         Assert.Equal(goalId, task.LinkedGoalId);
-        Assert.Equal(goalId, result.GoalId);
-        Assert.Contains(task, goal.Tasks);
+        Assert.Equal(goalId, result.LinkedGoalId);
+        Assert.Equal(goal, task.LinkedGoal);
 
         _taskRepoMock.Verify(repo => repo.UpdateAsync(task), Times.Once);
-        _goalRepoMock.Verify(repo => repo.UpdateAsync(goal), Times.Once);
     }
 
     [Fact]
@@ -244,12 +233,12 @@ public class TaskServiceTests
             .Setup(repo => repo.UpdateAsync(It.IsAny<TaskItem>()))
             .Returns(Task.CompletedTask);
 
-        var result = await _taskService.UpdateTaskAsync(taskId, request);
+        var result = await _taskService.UpdateTaskAsync(taskId, null, null, null, Guid.Empty);
 
         Assert.NotNull(result);
         Assert.Null(task.LinkedGoalId);
-        Assert.Null(result.GoalId);
-        Assert.DoesNotContain(task, goal.Tasks);
+        Assert.Null(task.LinkedGoal);
+        Assert.Null(result.LinkedGoalId);
 
         _taskRepoMock.Verify(repo => repo.UpdateAsync(task), Times.Once);
         _goalRepoMock.Verify(repo => repo.UpdateAsync(It.IsAny<Goal>()), Times.Never);
@@ -402,9 +391,9 @@ public class TaskServiceTests
 
         var result = await _taskService.GetTasksByGoalIdAsync(goalId);
 
-        Assert.Equal(2, result.Count);
-        Assert.Equal(tasks[0].Title, result[0].Title);
-        Assert.Equal(tasks[1].Title, result[1].Title);
+        Assert.Equal(2, result.Count());
+        Assert.Equal(tasks[0].Title, result.First().Title);
+        Assert.Equal(tasks[1].Title, result.Last().Title);
     }
 
     [Fact]

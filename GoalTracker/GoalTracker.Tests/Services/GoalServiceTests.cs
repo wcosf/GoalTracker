@@ -34,9 +34,9 @@ public class GoalServiceTests
 
         var result = await _goalService.GetAllGoalsAsync();
 
-        Assert.Equal(2, result.Count);
-        Assert.Equal(goals[0].Title, result[0].Title);
-        Assert.Equal(goals[1].Title, result[1].Title);
+        Assert.Equal(2, result.Count());
+        Assert.Equal(goals[0].Title, result.First().Title);
+        Assert.Equal(goals[1].Title, result.Last().Title);
     }
 
     [Fact]
@@ -76,12 +76,9 @@ public class GoalServiceTests
     [Fact]
     public async Task CreateGoalAsync_ValidRequest_ReturnsGoalResponse()
     {
-        var request = new CreateGoalsRequest
-        {
-            Title = "Title",
-            Deadline = DateTime.UtcNow.AddDays(30),
-            Description = "Some text"
-        };
+        var title = "Title";
+        var deadline = DateTime.UtcNow.AddDays(30);
+        var description = "Description";
 
         Goal? capturedGoal = null;
         _goalRepoMock
@@ -89,14 +86,15 @@ public class GoalServiceTests
             .Callback<Goal>(g => capturedGoal = g)
             .ReturnsAsync((Goal g) => g);
 
-        var result = await _goalService.CreateGoalAsync(request);
+        var result = await _goalService.CreateGoalAsync(title, deadline, description);
 
         Assert.NotNull(result);
-        Assert.Equal(request.Title, result.Title);
-        Assert.Equal(request.Deadline, result.Deadline);
-        Assert.Equal(request.Description, result.Description);
+        Assert.Equal(title, result.Title);
+        Assert.Equal(deadline, result.Deadline);
+        Assert.Equal(description, result.Description);
         Assert.Equal(TrackableEntityStatus.NotStarted, result.Status);
         Assert.Equal(0, result.Progress);
+        Assert.NotEqual(default, result.CreatedAt);
 
         _goalRepoMock.Verify(repo => repo.AddAsync(It.IsAny<Goal>()), Times.Once);
     }
@@ -104,14 +102,11 @@ public class GoalServiceTests
     [Fact]
     public async Task CreateGoalAsync_WithPastDeadline_ThrowsException()
     {
-        var request = new CreateGoalsRequest
-        {
-            Title = "Goal",
-            Deadline = DateTime.UtcNow.AddDays(-1)
-        };
+        var title = "Goal";
+        var pastDeadline = DateTime.UtcNow.AddDays(-1);
 
         await Assert.ThrowsAsync<ArgumentException>(() =>
-            _goalService.CreateGoalAsync(request));
+            _goalService.CreateGoalAsync(title, pastDeadline, null));
     }
 
     [Fact]
@@ -121,12 +116,9 @@ public class GoalServiceTests
         var existingGoal = Goal.Create("Old Title", DateTime.UtcNow.AddDays(1), "Old Description");
         typeof(TrackableEntity).GetProperty("Id")?.SetValue(existingGoal, goalId);
 
-        var updateRequest = new UpdateGoalRequest
-        {
-            Title = "New Title",
-            Description = "New Description",
-            Deadline = DateTime.UtcNow.AddDays(7)
-        };
+        var newTitle = "New Title";
+        var newDescription = "New Description";
+        var newDeadline = DateTime.UtcNow.AddDays(7);
 
         _goalRepoMock
             .Setup(repo => repo.GetByIdAsync(goalId))
@@ -136,12 +128,12 @@ public class GoalServiceTests
             .Setup(repo => repo.UpdateAsync(It.IsAny<Goal>()))
             .Returns(Task.CompletedTask);
 
-        var result = await _goalService.UpdateGoalAsync(goalId, updateRequest);
+        var result = await _goalService.UpdateGoalAsync(goalId, newTitle, newDescription, newDeadline);
 
         Assert.NotNull(result);
-        Assert.Equal(updateRequest.Title, existingGoal.Title);
-        Assert.Equal(updateRequest.Description, existingGoal.Description);
-        Assert.Equal(updateRequest.Deadline, existingGoal.Deadline);
+        Assert.Equal(newTitle, result.Title);
+        Assert.Equal(newDescription, result.Description);
+        Assert.Equal(newDeadline, result.Deadline);
 
         _goalRepoMock.Verify(repo => repo.UpdateAsync(existingGoal), Times.Once);
     }
@@ -204,10 +196,10 @@ public class GoalServiceTests
 
         var result = await _goalService.GetGoalTasksAsync(goalId);
 
-        Assert.Equal(2, result.Count);
-        Assert.Equal(tasks[0].Title, result[0].Title);
-        Assert.Equal(tasks[1].Title, result[1].Title);
-        Assert.All(result, r => Assert.Equal(goalId, r.GoalId));
+        Assert.Equal(2, result.Count());
+        Assert.Equal(tasks[0].Title, result.First().Title);
+        Assert.Equal(tasks[1].Title, result.Last().Title);
+        Assert.All(result, t => Assert.Equal(goalId, t.LinkedGoalId));
 
         _taskRepoMock.Verify(
             repo => repo.GetTasksByGoalIdAsync(goalId),

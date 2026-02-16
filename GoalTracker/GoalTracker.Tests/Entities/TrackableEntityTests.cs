@@ -1,7 +1,7 @@
 ﻿using GoalTracker.Core.Entities;
 using Xunit;
 
-namespace GoalTracker.Tests.Entities;
+namespace GoalTracker.Tests.UnitTests.Entities;
 
 public class TrackableEntityTests
 {
